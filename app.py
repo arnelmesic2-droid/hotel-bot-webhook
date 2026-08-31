@@ -1,11 +1,16 @@
 from flask import Flask, request, jsonify
 from datetime import datetime
+import re
 
 app = Flask(__name__)
 
-
 def pretvori_datum(datum):
-    datum = datum.lower().strip()
+    # Pretvori sve što stigne u tekst
+    if isinstance(datum, list):
+        datum = datum[0] if datum else ""
+
+    datum = str(datum).lower().strip()
+    datum = datum.replace(".", " ")
 
     mjeseci = {
         "januar": 1, "januara": 1,
@@ -14,6 +19,7 @@ def pretvori_datum(datum):
         "april": 4, "aprila": 4,
         "maj": 5, "maja": 5,
         "juni": 6, "juna": 6,
+        "jun": 6,
         "jul": 7, "jula": 7,
         "august": 8, "augusta": 8,
         "septembar": 9, "septembra": 9,
@@ -22,13 +28,25 @@ def pretvori_datum(datum):
         "decembar": 12, "decembra": 12
     }
 
-    datum = datum.replace(".", "")
-    dijelovi = datum.split()
+    # Traži broj dana
+    broj = re.search(r"\d{1,2}", datum)
 
-    dan = int(dijelovi[0])
-    mjesec = mjeseci[dijelovi[1]]
+    if not broj:
+        raise ValueError("Nema dana")
 
-    # Ako korisnik ne unese godinu, koristimo 2026.
+    dan = int(broj.group())
+
+    # Traži mjesec u tekstu
+    mjesec = None
+
+    for naziv, broj_mjeseca in mjeseci.items():
+        if naziv in datum:
+            mjesec = broj_mjeseca
+            break
+
+    if mjesec is None:
+        raise ValueError("Nema mjeseca")
+
     godina = 2026
 
     return datetime(godina, mjesec, dan)
@@ -39,13 +57,12 @@ def webhook():
     req = request.get_json()
     params = req["queryResult"]["parameters"]
 
-    tip_sobe = str(params.get("tip_sobe", "")).lower()
+    tip_sobe = str(params.get("tip_sobe", "")).lower().strip()
     broj_osoba = int(float(params.get("broj_osoba", 1)))
 
     datum_dolaska = params.get("datum_dolaska", "")
     datum_odlaska = params.get("datum_odlaska", "")
 
-    # Cijena sobe po noćenju
     if tip_sobe == "jednokrevetna":
         cijena = 50
     elif tip_sobe == "dvokrevetna":
